@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#071b2a">
+<title>洋流學互動實驗｜V20 Sverdrup transport</title>
+<style>
+:root{color-scheme:dark;--bg:#071827;--panel:#0c293c;--edge:#31586f;--ink:#edf8ff;--sub:#b7d0e0;--cyan:#62e5e7;--yellow:#ffcc83;--blue:#82adff}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;color:var(--ink);font-family:system-ui,-apple-system,"Noto Sans TC","Microsoft JhengHei",sans-serif;background:radial-gradient(ellipse 80% 40% at 85% -9%,#224f6e,transparent 73%),var(--bg)}
+main{max-width:1200px;margin:auto;padding:22px 15px 45px}
+.eyebrow{color:var(--cyan);font-size:11px;letter-spacing:1.8px;font-weight:850}
+h1{font-size:clamp(23px,3.4vw,35px);margin:6px 0 10px;letter-spacing:.2px}
+p{line-height:1.8}.lead{font-size:14px;color:var(--sub);max-width:960px;margin:0 0 20px}
+.layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);gap:16px;align-items:start}
+.panel{background:linear-gradient(158deg,#103148,#0b2536);border:1px solid var(--edge);border-radius:17px;overflow:hidden;box-shadow:0 10px 28px #00101c4d}
+.cardhead{padding:15px 16px 9px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between}
+.cardhead h2{margin:0;font-size:17px}.cardhead .note{font-size:12px;color:var(--sub)}
+.status{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:850;padding:7px 10px;border-radius:30px;border:1px solid #847049;background:#473a26;color:#ffe4ad}
+.status.off{background:#134554;border-color:#3e8796;color:#a3faff}
+.canvaswrap{padding:0 10px 12px}
+canvas{display:block;width:100%;height:auto;border-radius:11px;border:1px solid #31586b;background:#071e30}
+canvas#route{aspect-ratio:1.22} canvas#radii{aspect-ratio:2.1}
+/* 手動風力開關緊靠軌跡圖，避免學生在手機上反覆捲動 */
+.map-windbar{display:flex;justify-content:flex-end;align-items:center;margin:0 1px 9px;gap:10px}
+.wind-toggle{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:50px;min-width:152px;padding:9px 15px;border:1px solid #997a4b;border-radius:11px;background:#473a26;color:#ffe4ad;font:800 15px system-ui,-apple-system,"Noto Sans TC",sans-serif;cursor:pointer;touch-action:manipulation}
+.wind-toggle.off{border-color:#4a9bab;background:#134554;color:#a3faff}
+.wind-toggle .dot{width:10px;height:10px;border-radius:50%;background:#ffd68b;box-shadow:0 0 7px #ffd68b55}
+.wind-toggle.off .dot{background:#62e5e7;box-shadow:0 0 7px #62e5e766}
+.legend{display:flex;gap:16px;flex-wrap:wrap;margin:0 13px 13px;font-size:12px;color:var(--sub)}
+.legend span:before{content:"";display:inline-block;width:20px;height:4px;border-radius:3px;vertical-align:middle;margin-right:6px;background:var(--yellow)}
+.legend span.coast:before{background:var(--cyan)}.legend span.mark:before{background:#fff}
+.readouts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:0 11px 13px}
+.readout{background:#143c50;border:1px solid #365d73;border-radius:10px;padding:10px 8px;min-width:0}
+.readout small{display:block;color:var(--sub);font-size:10.5px}.readout strong{display:block;margin-top:4px;font-size:clamp(15px,2vw,21px);font-variant-numeric:tabular-nums}.readout strong.fixed{color:#91f9cc}
+.readout em{display:block;font-style:normal;color:#a5c5d8;font-size:10px}
+.controlpanel{padding:16px 18px 17px}
+.controlpanel h2,.explain h2{font-size:18px;margin:0 0 5px}
+.control{margin:17px 0 18px}
+.control label{display:flex;align-items:center;justify-content:space-between;gap:7px;font-size:13px;font-weight:800}
+.control output{color:var(--cyan);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;margin:12px 0 5px;accent-color:var(--cyan);cursor:pointer}
+.ends{display:flex;justify-content:space-between;color:#93b2c3;font-size:11px}
+.micro{font-size:12px;color:var(--sub);line-height:1.7;margin:5px 0}
+.buttons{display:flex;gap:10px;margin:16px 0 10px}.buttons button{flex:1;border-radius:11px;border:1px solid #5d8798;background:#17435c;color:#fff;font-size:15px;font-weight:800;min-height:47px;cursor:pointer;padding:10px 5px}
+.buttons .primary{background:var(--cyan);border-color:var(--cyan);color:#062932}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+.ratebar{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:16px 0 8px;font-size:12px;color:var(--sub)}
+select{border:1px solid #567d91;color:#f2faff;background:#19445a;padding:8px 9px;border-radius:8px}
+.hint{padding:10px 12px;border-left:3px solid #79f2bd;background:#14453d88;color:#caf6e1;font-size:12px;line-height:1.75;border-radius:0 10px 10px 0;margin-top:13px}
+.inset{padding:0 15px 12px;font-size:12px;color:var(--sub)}
+.entries{display:flex;gap:6px;flex-wrap:wrap;padding:0 12px 13px}
+.entry{font-size:11.5px;padding:5px 7px;border:1px solid #416e7f;background:#173d52;border-radius:7px;white-space:nowrap}
+.explain{padding:15px 18px;font-size:13px;margin-top:16px;color:#c5dce8}
+.formula{padding:11px;background:#082437;border-radius:9px;color:#a9ffff;text-align:center;letter-spacing:.4px;font-size:14px;line-height:1.9;border:1px solid #3e6274}
+.explain p{margin:10px 0}.explain strong{color:#fff}
+.alert{border-left:3px solid var(--yellow);padding:10px 12px;background:#4938214e;color:#ffe5bf;font-size:12px;line-height:1.7;border-radius:0 8px 8px 0}
+.foot{font-size:12px;color:#a5bfcd;margin:18px 1px 0}
+@media(max-width:970px){.layout{grid-template-columns:1fr}main{padding:15px 10px 35px}canvas#route{aspect-ratio:1.3}}
+@media(max-width:550px){canvas#route{aspect-ratio:.84}canvas#radii{aspect-ratio:1.45}.readouts{grid-template-columns:repeat(2,minmax(0,1fr))}.cardhead{padding:13px}.lead{font-size:13px}h1{font-size:23px}}
+
+/* 僅供計算模式使用的附加樣式，延續前版的色彩及佈局 */
+.readouts{grid-template-columns:repeat(3,minmax(0,1fr))}
+.science{font-variant-numeric:tabular-nums}
+@media(max-width:550px){.readouts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.svgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:16px}
+.svcontrols{padding:0 16px 16px}.svresult{padding:0 12px 12px;min-width:0}
+.svtable{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.svtable th,.svtable td{padding:9px 5px;border-bottom:1px solid #31586f;text-align:right}
+.svtable th:first-child,.svtable td:first-child{text-align:left}
+.svbuttons{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.svbuttons button{padding:9px;border:1px solid #5d8798;background:#17435c;color:#fff;border-radius:8px;cursor:pointer;font-weight:700}
+#svprofile{height:340px}#svbars{height:180px}
+@media(max-width:750px){.svgrid{grid-template-columns:1fr}}
+</style>
+</head>
+<body><main>
+<div class="eyebrow">OCEAN CURRENTS · PHYSICS LAB 20</div>
+<h1>風驅動海流與 Sverdrup 輸送｜V20</h1>
+<p class="lead">學生可以分別調整 <strong>東西向風應力 τₓ</strong> 與 <strong>南北向風應力 τᵧ</strong>，並在軌跡圖旁手動切換風的 ON／OFF。風吹時依水平動量方程更新 u、v；關閉風的瞬間將 τₓ、τᵧ 都設成 0，<strong>流速不歸零</strong>，由科氏力、線性摩擦及設定的壓力梯度力控制後續運動；再逐步積分算出距離與地理座標。</p>
+
+<section class="panel" style="margin-bottom:20px" id="svlab">
+<div class="cardhead"><h2>實驗 II｜Ekman + Geostrophic + Sverdrup transport</h2><span class="note">穩態理論診斷 · 獨立於下方 V19 動態實驗</span></div>
+<p class="inset">調整風應力與海面坡度，觀察不同深度的流速及南北向輸送。此區使用固定局地 f 的垂直 Ekman 解；Sverdrup 模式使用 β 與指定的風應力旋度診斷所需地轉輸送，並非海盆時間積分。</p>
+<div class="svgrid">
+<div class="svcontrols">
+<div class="svbuttons"><button id="svzero">實驗 B：均勻西風</button><button id="svneg">負旋度案例</button><button id="svfree">手動坡度實驗</button></div>
+<div class="control"><label for="svmode">計算模式</label><select id="svmode"><option value="balance">Sverdrup 診斷：自動求東西向坡度</option><option value="manual">手動指定海面坡度</option></select></div>
+<div class="control"><label for="svlat">緯度<output id="svlatout"></output></label><input type="range" id="svlat" min="5" max="60" step="1" value="30"><div class="ends"><span>5</span><span>60 °N</span></div></div><div class="control"><label for="svtx">東西向風應力 τₓ<output id="svtxout"></output></label><input type="range" id="svtx" min="-0.25" max="0.25" step="0.005" value="0.2"><div class="ends"><span>-0.25</span><span>0.25 N/m²</span></div></div><div class="control"><label for="svty">南北向風應力 τᵧ<output id="svtyout"></output></label><input type="range" id="svty" min="-0.25" max="0.25" step="0.005" value="0"><div class="ends"><span>-0.25</span><span>0.25 N/m²</span></div></div><div class="control"><label for="svcurl">風應力旋度 (∇ × τ)z<output id="svcurlout"></output></label><input type="range" id="svcurl" min="-2" max="2" step="0.1" value="0"><div class="ends"><span>-2</span><span>2 × 10⁻⁷ N/m³</span></div></div><div class="control"><label for="svdepth">受風影響總水層厚度 h<output id="svdepthout"></output></label><input type="range" id="svdepth" min="100" max="1000" step="25" value="500"><div class="ends"><span>100</span><span>1000 m</span></div></div><div class="control"><label for="svaz">垂直渦黏滯係數 Aᶻ<output id="svazout"></output></label><input type="range" id="svaz" min="0.005" max="0.1" step="0.005" value="0.02"><div class="ends"><span>0.005</span><span>0.1 m²/s</span></div></div><div class="control"><label for="svsx">東西向海面坡度 ∂η/∂x<output id="svsxout"></output></label><input type="range" id="svsx" min="-3" max="3" step="0.01" value="0"><div class="ends"><span>-3</span><span>3 m / 1000 km</span></div></div><div class="control"><label for="svsy">南北向海面坡度 ∂η/∂y<output id="svsyout"></output></label><input type="range" id="svsy" min="-3" max="3" step="0.01" value="0"><div class="ends"><span>-3</span><span>3 m / 1000 km</span></div></div>
+<p class="micro">旋度為獨立指定的局地空間梯度，不由單點風應力推算。h 與下方 V19 的混合層 H = 20 m 不同。</p>
+</div>
+<div class="svresult">
+<div class="readouts" style="padding:0 0 12px">
+<div class="readout"><small>β</small><strong id="svbeta"></strong><em>m⁻¹ s⁻¹</em></div>
+<div class="readout"><small>實際採用東西向坡度</small><strong id="svslope"></strong><em>m / 1000 km</em></div>
+<div class="readout"><small>Ekman depth Dₑ</small><strong id="svde"></strong><em>m</em></div>
+</div>
+<table class="svtable"><thead><tr><th>Mass transport</th><th>Mₓ</th><th>Mᵧ</th></tr></thead><tbody id="svtable"></tbody></table>
+<p class="micro">單位 kg/(m·s)；正值向東／北，負值向西／南。</p>
+<canvas id="svbars" aria-label="南北向 Ekman、地轉與總輸送比較"></canvas>
+<p class="micro">垂直流速剖面：青色 Ekman，橙色地轉，白色總流速。左圖 u，右圖 v。</p>
+<canvas id="svprofile" aria-label="東西及南北向垂直流速剖面"></canvas>
+<p class="hint" id="svsummary" aria-live="polite"></p>
+</div></div>
+<div class="explain" style="margin:0">
+<div class="formula">MₓE = τᵧ/f；MᵧE = −τₓ/f<br>u_g = −g(∂η/∂y)/f；v_g = g(∂η/∂x)/f<br>Mᵧg = ρhv_g；Mᵧ = MᵧE + Mᵧg<br>βMᵧ = (∇ × τ)z（Sverdrup 診斷模式）</div>
+<p>垂直模型：常數 Aᶻ、表面風應力邊界條件、z = −h 處 Ekman 應力為零；地轉流在 h 內假設垂直均勻。Dₑ = π√(2Aᶻ/f)。無水平摩擦，無海盆邊界及自由海面演變。Sverdrup 模式以理論輸送反求坡度，因此不能視為獨立驗證 Sverdrup 理論。</p>
+</div></section>
+<div class="cardhead"><h2>實驗 I｜V19 原有水團動態模擬</h2></div>
+<div class="layout">
+<div>
+ <section class="panel">
+  <div class="cardhead"><h2>真實比例的水平水團軌跡</h2><div style="display:flex;align-items:center;gap:9px"><span class="status" id="phase">🌬 風應力作用</span><span class="note" id="cycle">第 1 次循環</span></div></div>
+  <p class="inset" style="padding-bottom:6px;margin:0">北 ↑、東 →；座標採公尺積分後換算公里，<strong>東西南北同一比例尺</strong>。視野在接近邊緣時自動跟隨水團。</p>
+  <div class="canvaswrap"><div class="map-windbar"><button type="button" class="wind-toggle" id="windToggle" aria-pressed="true" aria-label="目前有風。點擊關閉風應力"><span class="dot" aria-hidden="true"></span><span id="windToggleLabel">🌬 風 ON · 點擊關閉</span></button></div><button type="button" id="pgToggle" class="wind-toggle" aria-pressed="true">壓力梯度 ON</button><canvas id="route" aria-label="由風應力與科氏力方程積分得到的水團軌跡"></canvas></div>
+  <div class="legend"><span>風 ON：τₓ、τᵧ 依設定</span><span class="coast">風 OFF：τₓ = τᵧ = 0</span><span class="mark">當下水團位置與速度方向</span></div>
+  <div class="readouts">
+   <div class="readout"><small>目前水團速率 |U|</small><strong class="fixed" id="speed">0.60</strong><em>m/s</em></div>
+   <div class="readout"><small>東向流速 u</small><strong id="u">0.000</strong><em>m/s（向西為負）</em></div>
+   <div class="readout"><small>北向流速 v</small><strong id="v">0.600</strong><em>m/s（向南為負）</em></div>
+   <div class="readout"><small>水團位置</small><strong id="lat">10.000°N</strong><em id="lon">130.000°E</em></div>
+   <div class="readout"><small>參考尺度 |U| / |f|</small><strong id="radius">—</strong><em>km</em></div>
+   <div class="readout"><small>慣性週期 T</small><strong id="period">—</strong><em>小時</em></div>
+  </div>
+ </section>
+ <section class="panel" style="margin-top:16px"><div class="cardhead"><h2>流速時間序列｜Transient → Steady state</h2></div><div class="canvaswrap"><canvas id="series" style="aspect-ratio:1.8" aria-label="東向與北向流速時間序列"></canvas></div><div class="inset" id="balance"></div></section>
+ <section class="panel" style="margin-top:16px">
+  <div class="cardhead"><h2>歷次停風瞬間的無摩擦參考半徑</h2><span class="note">同一比例尺；有壓力梯度時非實際慣性半徑</span></div>
+  <div class="canvaswrap"><canvas id="radii" aria-label="停風時的瞬時慣性半徑同尺度比較"></canvas></div>
+  <div class="inset" id="comparisonSummary">第一次按 OFF 時記錄理論半徑（不影響軌跡）。</div>
+  <div id="recordList" class="entries"><span class="micro">尚未發生停風</span></div>
+ </section>
+</div>
+<div>
+ <section class="panel controlpanel">
+  <h2>學生操作區</h2>
+  <div class="control"><label for="tauX">東西向風應力 τₓ <output id="tauXValue">0.000 N/m²</output></label><input id="tauX" type="range" min="-0.25" max="0.25" step="0.005" value="0"><div class="ends"><span>−0.25（向西）</span><span>0（無）</span><span>+0.25（向東）N/m²</span></div></div>
+  <div class="control"><label for="tau">南北向風應力 τᵧ <output id="tauValue">0.040 N/m²</output></label><input id="tau" type="range" min="-0.25" max="0.25" step="0.005" value="0.04"><div class="ends"><span>−0.25（向南）</span><span>0（無）</span><span>+0.25（向北）N/m²</span></div><p class="micro">τₓ 向東為正、向西為負；τᵧ 向北為正、向南為負。直接調整風應力，不把風速當作水流速度。風 OFF 時 τₓ、τᵧ 同時歸零。</p></div>
+  <div class="control"><label for="sx">東西向海面坡度 ∂η/∂x <output id="sxValue"></output></label><input id="sx" type="range" min="-2" max="2" step="0.1" value="0"><div class="ends"><span>−2</span><span>+2 m / 1000 km</span></div></div>
+<div class="control"><label for="sy">南北向海面坡度 ∂η/∂y <output id="syValue"></output></label><input id="sy" type="range" min="-2" max="2" step="0.1" value="0"><div class="ends"><span>−2</span><span>+2 m / 1000 km</span></div><p class="micro">正值代表海面向東／北升高。壓力梯度力指向低海面。坡度設定會重設模擬；ON/OFF 不重設流速。</p></div><div class="control"><label for="latitude">起始緯度 <output id="latitudeValue">10°N</output></label><input id="latitude" type="range" min="5" max="60" step="1" value="10"><div class="ends"><span>5°N</span><span>60°N</span></div></div>
+<div class="control"><label for="u0">初始東向流速 u₀ <output id="u0Value"></output></label><input id="u0" type="range" min="-1" max="1" step="0.01" value="0"><div class="ends"><span>−1 西</span><span>+1 東 m/s</span></div></div>
+<div class="control"><label for="v0">初始北向流速 v₀ <output id="v0Value"></output></label><input id="v0" type="range" min="-1" max="1" step="0.01" value="0.60"><div class="ends"><span>−1 南</span><span>+1 北 m/s</span></div></div>
+<div class="control"><label for="drag">線性摩擦 r <output id="dragValue"></output></label><input id="drag" type="range" min="0" max="10" step="0.1" value="0"><div class="ends"><span>0 無摩擦</span><span>10 × 10⁻⁵ s⁻¹</span></div><p class="micro" id="decay"></p></div>
+<div class="control"><label for="fmode">科氏參數設定</label><select id="fmode"><option value="local">隨水團緯度改變（V17）</option><option value="fixed">固定 f（f-plane）</option></select><p class="micro">調整參數會重設模擬。觀察穩態建議選固定 f。</p></div>  <div class="buttons"><button class="primary" id="play">▶ 開始播放</button><button id="reset">↺ 重設</button></div>
+  <div class="ratebar"><label for="rate">動畫播放倍率</label><select id="rate"><option value="6">慢速</option><option value="12" selected>正常</option><option value="24">快速</option><option value="48">超快速</option></select></div>
+  <div class="hint"><strong>觀察重點：</strong>風吹期間 |U| 一般會改變；學生按下 OFF 後 τ = 0，<strong>u、v 連續，但加速度可立即跳變</strong>。停風且壓力梯度為零時，r = 0 速率守恆；r > 0 時速率逐漸衰減。固定 f、固定風應力及坡度時，有摩擦的流速趨近穩態。</div>
+ </section>
+ <section class="panel explain">
+  <h2>從加速度積分到座標</h2>
+  <div class="formula">du/dt = f·v + τₓ/(ρwH) − r·u − g∂η/∂x<br>dv/dt = −f·u + τᵧ/(ρwH) − r·v − g∂η/∂y<br>dx/dt = u，dy/dt = v<br>f = 2Ω sin φ（R = |U|/|f| 僅作參考）</div>
+  <p>不論風 ON／OFF，水團軌跡均<strong>只由運動方程</strong>透過四階 Runge–Kutta（RK4）積分 u、v、x、y 得到；<strong>不使用 R = |U|/|f| 生成路徑</strong>，並用 <strong>dφ/dt = v/Rₑ</strong>、<strong>dλ/dt = u/(Rₑ cosφ)</strong> 求緯經度。</p>
+  <p class="science" id="values">參數：ρw = 1025 kg/m³，H = 20 m，Ω = 7.2921159×10⁻⁵ s⁻¹。</p>
+  <p class="science" id="elapsed">模擬時間：0.0 h；累積位移：東 0.0 km，北 0.0 km。</p>
+  <div class="alert"><strong>模型假設：</strong>均勻混合層、固定 H、線性摩擦、外加固定海面坡度（不自行演變）；起始 (u,v) 由學生設定，起始經度 130°E 僅作座標參考。風開啟時採使用者指定的恆定 τₓ、τᵧ，關閉瞬間兩分量皆為 0。<strong>此為單層線性阻尼模型，不是垂直 Ekman spiral 或完整 Sverdrup 模型；沒有空間風應力旋度與連續方程</strong>；軌跡由方程自行決定。風何時再開啟由學生自行決定，不會自動切換。</div>
+ </section>
+</div>
+</div>
+<p class="foot">本工具為獨立 HTML，手機 Chrome 可離線使用；沒有使用假想的手繪迴旋路徑。起始緯度、流速、線性摩擦、海面坡度與兩個風應力分量可調，風吹時間由學生自行切換開關決定；如需真實西北漂移，須另加入可檢驗的背景流或風場。</p>
+</main>
+<script>
+(()=>{'use strict';
+const OMEGA=7.2921159e-5,RE=6371000,RHO=1025,H=20,TWO=2*Math.PI,DEG=Math.PI/180,LON0=130,DTMAX=180;
+const $=id=>document.getElementById(id),tauIn=$('tau'),tauXIn=$('tauX'),latIn=$('latitude'),rateIn=$('rate'),a=$('route'),b=$('radii'),windToggle=$('windToggle');
+const colors=['#68e8ef','#ffd68b','#a9c4ff','#ddabed','#9ce5ba','#ff9eaf','#bce87a'];
+let st,run=false,raf=0,last=0;
+const fmt=(v,n=2)=>Number(v).toFixed(n), clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+const fAt=phi=>2*OMEGA*Math.sin(phi), speed=s=>Math.hypot(s.u,s.v);
+function cfg(){return {tau:+tauIn.value,tauX:+tauXIn.value,lat0:+latIn.value,u0:+$('u0').value,v0:+$('v0').value,r:+$('drag').value*1e-5,sx:+$('sx').value,sy:+$('sy').value,fixed:$('fmode').value==='fixed'};}
+function labels(){const c=cfg();$('sxValue').textContent=fmt(c.sx,1)+' m / 1000 km';$('syValue').textContent=fmt(c.sy,1)+' m / 1000 km';$('u0Value').textContent=fmt(c.u0,2)+' m/s';$('v0Value').textContent=fmt(c.v0,2)+' m/s';$('dragValue').textContent=fmt(c.r/1e-5,1)+' × 10⁻⁵ s⁻¹';$('decay').textContent=c.r?'衰減時間 1/r = '+fmt(1/c.r/3600,1)+' h':'無摩擦：振盪不自然衰減';$('tauValue').textContent=`${fmt(c.tau,3)} N/m²`;$('tauXValue').textContent=`${fmt(c.tauX,3)} N/m²`;$('latitudeValue').textContent=`${c.lat0}°N`;}
+// Exact governing ODE: uniform mixed layer; earth curvature affects both f and coordinate integration.
+function modelF(q){return fAt(st.cfg.fixed?st.cfg.lat0*DEG:q.phi);}
+function pg(){return st.pgOn?[-9.81*st.cfg.sx*1e-6,-9.81*st.cfg.sy*1e-6]:[0,0];}
+function derivatives(q,tauX,tauY){
+ const f=modelF(q),ax=tauX/(RHO*H)+pg()[0],ay=tauY/(RHO*H)+pg()[1];
+ return {u:f*q.v+ax-st.cfg.r*q.u,v:-f*q.u+ay-st.cfg.r*q.v,x:q.u,y:q.v,phi:q.v/RE,lambda:q.u/(RE*Math.max(.03,Math.cos(q.phi)))};
+}
+function combine(q,k,h){return {u:q.u+h*k.u,v:q.v+h*k.v,x:q.x+h*k.x,y:q.y+h*k.y,phi:q.phi+h*k.phi,lambda:q.lambda+h*k.lambda};}
+function stepRK4(q,dt,tauX,tauY){
+ const k1=derivatives(q,tauX,tauY),k2=derivatives(combine(q,k1,dt/2),tauX,tauY),k3=derivatives(combine(q,k2,dt/2),tauX,tauY),k4=derivatives(combine(q,k3,dt),tauX,tauY);
+ for(const key of ['u','v','x','y','phi','lambda'])q[key]+=dt*(k1[key]+2*k2[key]+2*k3[key]+k4[key])/6;
+}
+function record(){st.history.push({t:st.totalSec/3600,u:st.q.u,v:st.q.v});if(st.history.length>5000)st.history=st.history.filter((p,i)=>i%2===0||i===st.history.length-1);st.path.push({x:st.q.x,y:st.q.y}); if(st.path.length>28000)st.path=st.path.filter((p,i)=>i%2===0);}
+function reset(){run=false;if(raf)cancelAnimationFrame(raf);raf=0;$('play').textContent='▶ 開始播放'; const c=cfg();
+ st={cfg:c,pgOn:true,q:{u:c.u0,v:c.v0,x:0,y:0,phi:c.lat0*DEG,lambda:LON0*DEG},history:[{t:0,u:c.u0,v:c.v0}],phase:'wind',phaseSec:0,totalSec:0,angle:0,cycle:1,path:[{x:0,y:0}],segments:[],rings:[],coastStart:null,windStart:{x:0,y:0},ended:false};
+ labels(); update(); draw();
+}
+function beginCoast(){const q=st.q,f=modelF(q),sp=speed(q);st.segments.push({phase:'wind',points:st.path.slice()});
+ st.rings.push({lat:q.phi/DEG,r:sp/Math.abs(f),U:sp,cycle:st.cycle,color:colors[(st.cycle-1)%colors.length]});
+ st.coastStart=sp;st.phase='coast';st.phaseSec=0;st.angle=0;st.path=[{x:q.x,y:q.y}];}
+function beginWind(){st.segments.push({phase:'coast',points:st.path.slice()});st.phase='wind';st.phaseSec=0;st.angle=0;st.cycle++;st.windStart={x:st.q.x,y:st.q.y};st.path=[{x:st.q.x,y:st.q.y}];}
+function advance(sec){let n=0;while(sec>1e-8&&n++<50000&&!st.ended){
+ const c=st.cfg,wind=st.phase==='wind';let dt=Math.min(sec,DTMAX);
+ const f0=modelF(st.q),tauX=wind?c.tauX:0,tauY=wind?c.tau:0;
+ stepRK4(st.q,dt,tauX,tauY);const f1=modelF(st.q);
+ st.phaseSec+=dt;st.totalSec+=dt;if(!wind)st.angle+=dt*(f0+f1)/2;sec-=dt;
+ if(st.q.phi<0.3*DEG||st.q.phi>80*DEG){st.ended=true;run=false;$('play').textContent='已到緯度範圍邊界';}
+ // sample at most one point per 3 minutes simulation time
+ record();
+ // 風只由學生手動切換；此處不做任何自動轉換。
+ }
+}
+function viewport(can){const b=can.getBoundingClientRect(),w=Math.max(1,Math.round(b.width)),h=Math.max(1,Math.round(b.height)),d=Math.min(window.devicePixelRatio||1,2);
+ if(can.width!==Math.round(w*d)||can.height!==Math.round(h*d)){can.width=Math.round(w*d);can.height=Math.round(h*d);}
+ const g=can.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);return {g,w,h};}
+function line(g,x,y,xx,yy,col='#46758a',sz=1,dash=[]){g.save();g.beginPath();g.moveTo(x,y);g.lineTo(xx,yy);g.strokeStyle=col;g.lineWidth=sz;g.setLineDash(dash);g.stroke();g.restore();}
+function text(g,t,x,y,col='#b7d0e0',size=12,align='left',weight=500){g.save();g.font=`${weight} ${size}px system-ui, sans-serif`;g.textAlign=align;g.fillStyle=col;g.fillText(t,x,y);g.restore();}
+function circle(g,x,y,r,col='#a9c4ff',sz=2,dash=[]){if(r<.01)return;g.save();g.beginPath();g.arc(x,y,r,0,TWO);g.strokeStyle=col;g.lineWidth=sz;g.setLineDash(dash);g.stroke();g.restore()}
+function poly(g,points,px,py,col,sz=3){if(points.length<2)return;g.save();g.beginPath();for(let i=0;i<points.length;i++){const p=points[i];if(i===0)g.moveTo(px(p.x),py(p.y));else g.lineTo(px(p.x),py(p.y));}g.lineWidth=sz;g.strokeStyle=col;g.stroke();g.restore();}
+function drawRoute(){const {g,w,h}=viewport(a),q=st.q,c=st.cfg;
+ g.fillStyle='#061d2b';g.fillRect(0,0,w,h);
+ // Map scale only: initial theoretical radius determines zoom, never particle motion.
+ const initR=Math.max(.15,Math.hypot(c.u0,c.v0))/Math.max(fAt(c.lat0*DEG),1e-8)/1000;
+ const scale=clamp(Math.min(w*.56/(6*Math.max(8,initR)),h*.63/(6*Math.max(8,initR))),.40,9);
+ const xbase=w*.20,ybase=h*.75,xkm=q.x/1000,ykm=q.y/1000;
+ // Only translate camera after the water particle approaches an edge (both east/west and north/south).
+ const cx= xkm> w*.68/scale ? xkm-w*.68/scale : xkm< -w*.12/scale ? xkm+w*.12/scale:0;
+ const cy= ykm> h*.64/scale ? ykm-h*.64/scale : ykm< -h*.17/scale ? ykm+h*.17/scale:0;
+ const px=x=>xbase+(x/1000-cx)*scale,py=y=>ybase-(y/1000-cy)*scale;
+ const stepKM=scale*100>50?100:scale*50>30?50:100;
+ for(let X=Math.floor((cx-xbase/scale)/stepKM)*stepKM;X<cx+(w-xbase)/scale+stepKM;X+=stepKM){const Xp=px(X*1000);line(g,Xp,0,Xp,h,'#1a3d50',1,[3,8]);if(Xp>10&&Xp<w-15)text(g,`${X} km`,Xp,h-10,'#6f99af',10,'center');}
+ for(let Y=Math.floor((cy-(h-ybase)/scale)/stepKM)*stepKM;Y<cy+ybase/scale+stepKM;Y+=stepKM){const Yp=py(Y*1000);line(g,0,Yp,w,Yp,'#21465b',1,[3,7]);if(Yp>24&&Yp<h-20)text(g,`${fmt(c.lat0+Y*1000/RE/DEG,2)}°N`,w-8,Yp-5,'#849fb0',10,'right');}
+ line(g,px(0),0,px(0),h,'#476778',1,[6,6]);line(g,0,py(0),w,py(0),'#476778',1,[6,6]);
+ for(const s of st.segments)poly(g,s.points,px,py,s.phase==='wind'?'#ffca83':'#62e5e7',3.1);
+ poly(g,st.path,px,py,st.phase==='wind'?'#ffcc83':'#62e5e7',4);
+ const posX=px(q.x),posY=py(q.y),sp=speed(q);
+ const ux=sp>1e-7?q.u/sp:0,uy=sp>1e-7?q.v/sp:1;
+ if(sp>1e-7){let length=39;line(g,posX,posY,posX+length*ux,posY-length*uy,'#f8ffe5',2.5);let ex=posX+length*ux,ey=posY-length*uy;line(g,ex,ey,ex-9*ux+5*uy,ey+9*uy+5*ux,'#f8ffe5',2);line(g,ex,ey,ex-9*ux-5*uy,ey+9*uy-5*ux,'#f8ffe5',2);}
+ g.save();g.beginPath();g.arc(posX,posY,6,0,TWO);g.shadowColor='#ffffff';g.shadowBlur=10;g.fillStyle='#fff';g.fill();g.restore();
+ text(g,'N ↑',11,24,'#b1edf0',14,'left',850);text(g,'E →',w-12,24,'#b1edf0',14,'right',850);
+ text(g,`τₓ = ${fmt(st.phase==='wind'?c.tauX:0,3)} · τᵧ = ${fmt(st.phase==='wind'?c.tau:0,3)} N/m²`,12,46,'#bdfbe5',12,'left',700);
+ const barKM=scale*50>48?50:100,bar=barKM*scale;
+ line(g,15,h-27,15+bar,h-27,'#bdd7e7',2);line(g,15,h-32,15,h-22,'#bdd7e7',2);line(g,15+bar,h-32,15+bar,h-22,'#bdd7e7',2);text(g,`${barKM} km`,15+bar/2,h-35,'#d6e8f2',11,'center');
+}
+function drawRadii(){const {g,w,h}=viewport(b),r=st.rings;
+ g.fillStyle='#071e2d';g.fillRect(0,0,w,h);
+ const initial=Math.hypot(st.cfg.u0,st.cfg.v0)/Math.max(fAt(st.cfg.lat0*DEG),1e-7),max=Math.max(initial,...r.map(x=>x.r));
+ const factor=Math.min(w*.24,h*.37)/Math.max(100,max);
+ const x=w*.31,y=h*.53;
+ line(g,x-5,y,x+max*factor+25,y,'#355a6d',1);line(g,x,8,x,h-7,'#355a6d',1);
+ if(!r.length){circle(g,x,y,initial*factor,'#68819a',2,[5,6]);text(g,'等待第一次按 OFF…',w*.69,h*.43,'#b2cfdd',12,'center');}
+ for(let i=0;i<r.length;i++){let item=r[i];circle(g,x,y,item.r*factor,item.color,i===r.length-1?3.3:1.8,i===r.length-1?[]:[5,5]);}
+ r.slice(-5).forEach((item,i)=>{const Y=22+i*24;circle(g,w*.63-6,Y-5,4,item.color,2);text(g,`${fmt(item.lat,1)}°N  ${fmt(item.r/1000,2)} km`,w*.63+7,Y,'#e3f2f9',w<420?10:12,'left',750);});
+ text(g,'同一 km 比例尺',x,h-12,'#aecdda',11,'center');
+}
+function update(){const q=st.q,sp=speed(q),f=modelF(q),rc=sp/Math.max(Math.abs(f),1e-8);
+ $('speed').textContent=fmt(sp,3);$('u').textContent=fmt(q.u,3);$('v').textContent=fmt(q.v,3);
+ $('lat').textContent=`${fmt(q.phi/DEG,3)}°N`;$('lon').textContent=`${fmt(((q.lambda/DEG%360)+360)%360,3)}°E`;
+ $('radius').textContent=fmt(rc/1000,2);$('period').textContent=fmt(TWO/Math.abs(f)/3600,1);
+ $('pgToggle').textContent=st.pgOn?'壓力梯度 ON · 點擊關閉':'壓力梯度 OFF · 點擊開啟';$('pgToggle').setAttribute('aria-pressed',String(st.pgOn));$('phase').textContent=st.phase==='wind'?'🌬 風應力作用':'停風（其他作用力仍有效）';$('phase').className='status '+(st.phase==='coast'?'off':'');$('cycle').textContent=`第 ${st.cycle} 次循環`;
+  windToggle.classList.toggle('off',st.phase==='coast');windToggle.setAttribute('aria-pressed',String(st.phase==='wind'));windToggle.setAttribute('aria-label',st.phase==='wind'?'目前有風。點擊關閉風應力':'目前無風。點擊開啟風應力');$('windToggleLabel').textContent=st.phase==='wind'?'🌬 風 ON · 點擊關閉':'🌀 風 OFF · 點擊開啟';
+ $('elapsed').textContent=`模擬時間：${fmt(st.totalSec/3600,1)} h；累積位移：東 ${fmt(q.x/1000,2)} km，北 ${fmt(q.y/1000,2)} km。`;
+ const first=st.rings[0],newest=st.rings[st.rings.length-1];
+ $('comparisonSummary').textContent=first?`首個理論半徑 ${fmt(first.r/1000,2)} km → 最新 ${fmt(newest.r/1000,2)} km。僅供比較；實際軌跡由 RK4 積分決定。`:'第一次按 OFF 時記錄理論半徑（不影響軌跡）。';
+ $('recordList').innerHTML=st.rings.slice(-8).map(q=>`<span class="entry" style="border-color:${q.color}">${fmt(q.lat,2)}°N　R ${fmt(q.r/1000,2)} km</span>`).join('')||'<span class="micro">尚未發生停風</span>';
+}
+function drawSeries(){const {g,w,h}=viewport($('series')),hist=st.history,c=st.cfg,f=modelF(st.q),wx=st.phase==='wind'?c.tauX:0,wy=st.phase==='wind'?c.tau:0,ax=wx/(RHO*H)+pg()[0],ay=wy/(RHO*H)+pg()[1],den=f*f+c.r*c.r,us=(c.r*ax+f*ay)/den,vs=(c.r*ay-f*ax)/den;
+const max=Math.max(.05,Math.abs(us),Math.abs(vs),...hist.map(p=>Math.max(Math.abs(p.u),Math.abs(p.v))))*1.12,T=Math.max(1,st.totalSec/3600),X=t=>46+t/T*(w-60),Y=v=>22+(max-v)/(2*max)*(h-55);
+for(let i=0;i<=4;i++){let v=max*(1-i/2);line(g,46,Y(v),w-14,Y(v),'#31586b');text(g,fmt(v,2),40,Y(v)+4,'#b7d0e0',10,'right');let t=T*i/4;text(g,fmt(t,1),X(t),h-14,'#b7d0e0',10,'center');}text(g,'m/s',8,12);text(g,'h',w-12,h-2);for(const [key,col,target] of [['u','#62e5e7',us],['v','#ffcc83',vs]]){poly(g,hist.map(p=>({x:p.t,y:p[key]})),X,Y,col,2);if(c.fixed)line(g,46,Y(target),w-14,Y(target),col,1,[5,5]);}text(g,'u',w-65,13,'#62e5e7');text(g,'v',w-35,13,'#ffcc83');const d=derivatives(st.q,wx,wy);$('balance').textContent=`壓力梯度加速度：(${pg()[0].toExponential(2)}, ${pg()[1].toExponential(2)}) m/s²；無風無摩擦地轉流 (u_g, v_g) = (${fmt(pg()[1]/f,3)}, ${fmt(-pg()[0]/f,3)}) m/s。 ${c.fixed?'固定 f 平衡值':'局地瞬時平衡參考'}：u = ${fmt(us,3)}，v = ${fmt(vs,3)} m/s；|加速度| = ${Math.hypot(d.u,d.v).toExponential(2)} m/s²。${c.fixed?'虛線為目前所有作用力的平衡值。':''}`;}
+function draw(){drawRoute();drawRadii();drawSeries();}
+function frame(now){if(!run){raf=0;return;}let secs=Math.min(.15,Math.max(0,(now-last)/1000));last=now;advance(secs*(+rateIn.value)*3600);update();draw();raf=run?requestAnimationFrame(frame):0;}
+$('play').addEventListener('click',()=>{if(st.ended)return;run=!run;$('play').textContent=run?'Ⅱ 暫停':'▶ 繼續播放';if(run){last=performance.now();if(!raf)raf=requestAnimationFrame(frame);}});
+$('reset').addEventListener('click',reset);
+windToggle.addEventListener('click',()=>{if(st.ended)return;if(st.phase==='wind')beginCoast();else beginWind();update();draw();});
+$('pgToggle').addEventListener('click',()=>{st.pgOn=!st.pgOn;update();draw();});
+for(const el of [$('sx'),$('sy'),tauXIn,tauIn,latIn,$('u0'),$('v0'),$('drag'),$('fmode')])el.addEventListener('input',reset);
+window.addEventListener('resize',draw,{passive:true});
+// Exposed strictly for numeric verification and reproducible teaching tests; no external dependency.
+window.__lab19={snapshot:()=>({pgOn:st.pgOn,pg:pg(),phase:st.phase,cycle:st.cycle,u:st.q.u,v:st.q.v,waterSpeed:speed(st.q),xKm:st.q.x/1000,yKm:st.q.y/1000,latitude:st.q.phi/DEG,longitude:st.q.lambda/DEG,tauActive:st.phase==='wind'?st.cfg.tau:0,tauXActive:st.phase==='wind'?st.cfg.tauX:0,elapsedHours:st.totalSec/3600,coastInitialSpeed:st.coastStart,rings:st.rings.map(r=>({lat:r.lat,rKm:r.r/1000,U:r.U}))}),advanceHours:(hrs)=>{advance(hrs*3600);update();draw();},reconfigure:(tau,lat,tauX,u0,v0,r,fixed,sx,sy)=>{if(tau!==undefined)tauIn.value=tau;if(lat!==undefined)latIn.value=lat;if(tauX!==undefined)tauXIn.value=tauX;if(u0!==undefined)$('u0').value=u0;if(v0!==undefined)$('v0').value=v0;if(r!==undefined)$('drag').value=r/1e-5;if(sx!==undefined)$('sx').value=sx;if(sy!==undefined)$('sy').value=sy;if(fixed!==undefined)$('fmode').value=fixed?'fixed':'local';reset();},toggleWind:()=>windToggle.click(),togglePG:()=>$('pgToggle').click()};
+reset();
+})();
+</script>
+
+<script>
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id),rho=1025,g=9.81,omega=7.2921159e-5,R=6371000;
+const ids=['svlat','svtx','svty','svcurl','svdepth','svaz','svsx','svsy'];
+const units=['°N',' N/m²',' N/m²',' × 10⁻⁷ N/m³',' m',' m²/s',' m / 1000 km',' m / 1000 km'];
+const add=(a,b)=>[a[0]+b[0],a[1]+b[1]], sub=(a,b)=>[a[0]-b[0],a[1]-b[1]],mul=(a,b)=>[a[0]*b[0]-a[1]*b[1],a[0]*b[1]+a[1]*b[0]],div=(a,b)=>{const d=b[0]**2+b[1]**2;return [(a[0]*b[0]+a[1]*b[1])/d,(a[1]*b[0]-a[0]*b[1])/d]},exp=(a)=>[Math.exp(a[0])*Math.cos(a[1]),Math.exp(a[0])*Math.sin(a[1])],scale=(a,b)=>a.map(x=>x*b);
+const fmt=(x,n=2)=>Math.abs(x)<.5*10**(-n)?(0).toFixed(n):x.toFixed(n);
+function model(){
+ const [lat,tx,ty,curl0,h,A,sx0,sy]=ids.map(id=>+$(id).value),phi=lat*Math.PI/180,f=2*omega*Math.sin(phi),beta=2*omega*Math.cos(phi)/R,curl=curl0*1e-7;
+ const target=curl/beta,ex=ty/f,ey=-tx/f,auto=$('svmode').value==='balance',sx=auto?(target-ey)*f/(rho*h*g)*1e6:sx0;
+ const ug=-g*sy*1e-6/f,vg=g*sx*1e-6/f,gx=rho*h*ug,gy=rho*h*vg,delta=Math.sqrt(2*A/f),k=[1/delta,1/delta];
+ // W=uE+i vE; A W''=i f W; surface rho A W'=tau, bottom W'=0.
+ const C=div([tx,ty],scale(k,rho*A)),den=sub([1,0],exp(scale(k,-2*h)));
+ function ek(z){return mul(C,div(add(exp(scale(k,z)),exp(scale(k,-z-2*h))),den));}
+ return {lat,tx,ty,curl,h,A,f,beta,target,ex,ey,gx,gy,mx:ex+gx,my:ey+gy,ug,vg,sx,delta,auto,ek};
+}
+function canvas(id){
+ const c=$(id),w=Math.max(1,c.clientWidth),h=Math.max(1,c.clientHeight),d=Math.min(devicePixelRatio||1,2);
+ c.width=w*d;c.height=h*d;const ctx=c.getContext('2d');ctx.scale(d,d);return {ctx,w,h};
+}
+function line(c,x,y,X,Y,color,width=1,dash=[]){c.beginPath();c.setLineDash(dash);c.strokeStyle=color;c.lineWidth=width;c.moveTo(x,y);c.lineTo(X,Y);c.stroke();c.setLineDash([]);}
+function text(c,t,x,y,color='#b7d0e0',align='left'){c.font='12px system-ui';c.fillStyle=color;c.textAlign=align;c.fillText(t,x,y);}
+const colors=['#62e5e7','#ffcc83','#ffffff'];
+function bars(m){
+ const {ctx:c,w,h}=canvas('svbars'),zero=w*.52,range=Math.max(1,Math.abs(m.ey),Math.abs(m.gy),Math.abs(m.my),Math.abs(m.target)),scaleX=(w*.43)/range;
+ line(c,zero,20,zero,h-22,'#7797a7');
+ ['Ekman','Geostrophic','Total'].forEach((name,i)=>{
+ const v=[m.ey,m.gy,m.my][i],y=40+i*45,x=zero+v*scaleX;
+ text(c,name,8,y-11,colors[i]);line(c,zero,y,x,y,colors[i],10);
+ if(Math.abs(v)<1e-7){c.fillStyle=colors[i];c.beginPath();c.arc(zero,y,4,0,Math.PI*2);c.fill();}
+ text(c,fmt(v,0),Math.max(25,Math.min(w-25,x)),y+18,colors[i],'center');
+ });
+ text(c,'← 南',8,h-5);text(c,'北 →',w-8,h-5,'#b7d0e0','right');
+}
+function profiles(m){
+ const {ctx:c,w,h}=canvas('svprofile'),samples=Array.from({length:401},(_,i)=>{const z=-m.h*i/400,e=m.ek(z);return {z,e,t:[e[0]+m.ug,e[1]+m.vg]};});
+ const max=Math.max(.01,Math.abs(m.ug),Math.abs(m.vg),...samples.flatMap(p=>[...p.e,...p.t].map(Math.abs)))*1.1;
+ const top=35,bottom=h-28,Y=z=>top-z/m.h*(bottom-top),left=48,pw=(w-left-18)/2;
+ for(let j=0;j<2;j++){
+ const center=left+pw*(j+.5),X=v=>center+v/max*(pw*.44);
+ text(c,j?'v (m/s)':'u (m/s)',center,15,'#fff','center');
+ line(c,center,top,center,bottom,'#56798c',1,[4,4]);
+ for(let i=0;i<=4;i++){const z=-m.h*i/4,y=Y(z);line(c,left+j*pw,y,left+(j+1)*pw,y,'#25485a');if(!j)text(c,fmt(z,0),left-5,y+4,'#b7d0e0','right');}
+ for(let k=0;k<3;k++){c.beginPath();c.strokeStyle=colors[k];c.lineWidth=k===2?2.6:1.8;c.setLineDash(k===1?[5,4]:[]);samples.forEach((p,i)=>{const v=k===0?p.e[j]:k===1?[m.ug,m.vg][j]:p.t[j];if(i)c.lineTo(X(v),Y(p.z));else c.moveTo(X(v),Y(p.z));});c.stroke();c.setLineDash([]);}
+ text(c,fmt(-max,2),X(-max),h-8,'#b7d0e0','center');text(c,'0',center,h-8,'#b7d0e0','center');text(c,fmt(max,2),X(max),h-8,'#b7d0e0','center');
+ }text(c,'z (m)',4,15);
+}
+function render(){
+ const m=model();ids.forEach((id,i)=>$(id+'out').textContent=Number($(id).value)+units[i]);
+ $('svsx').disabled=m.auto;$('svsxout').textContent=m.auto?'自動診斷':fmt(m.sx,2)+units[6];
+ $('svbeta').textContent=m.beta.toExponential(2);$('svslope').textContent=fmt(m.sx,4);$('svde').textContent=fmt(Math.PI*m.delta,1);
+ $('svtable').innerHTML=[['Ekman',m.ex,m.ey],['Geostrophic',m.gx,m.gy],['Total',m.mx,m.my],['Sverdrup 目標','—',m.target]].map((a,i)=>`<tr style="color:${colors[i]||'#b7d0e0'}"><td>${a[0]}</td><td>${typeof a[1]==='number'?fmt(a[1],1):a[1]}</td><td>${fmt(a[2],1)}</td></tr>`).join('');
+ $('svsummary').textContent=`總南北向輸送 Mᵧ = ${fmt(m.my,1)} kg/(m·s)；Sverdrup 目標 = ${fmt(m.target,1)}。`+(Math.abs(m.my)<.01&&Math.abs(m.ey)>1?'兩個非零輸送互相抵銷；不同深度仍有流動。':m.auto?'此模式由 Sverdrup 關係診斷地轉輸送。':'手動模式可比較總輸送與 Sverdrup 目標是否相符。');
+ bars(m);profiles(m);
+}
+function preset(mode,curl,sx){const values=[30,.2,0,curl,500,.02,sx,0];ids.forEach((id,i)=>$(id).value=values[i]);$('svmode').value=mode;render();}
+ ids.forEach(id=>$(id).addEventListener('input',render));$('svmode').addEventListener('change',()=>{if($('svmode').value==='manual'){const old=model();/* keep manual slider independent */}render();});
+ $('svzero').onclick=()=>preset('balance',0,0);$('svneg').onclick=()=>preset('balance',-1,0);$('svfree').onclick=()=>preset('manual',0,0);
+ window.addEventListener('resize',render);window.__lab20={model,render};render();
+})();
+</script>
+</body></html>
